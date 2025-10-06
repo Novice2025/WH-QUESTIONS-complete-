@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>English WH-Question Builder: Auxiliares, To Be, e Do</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'dark-bg': '#1A1A2E',
+                        'card-bg': '#272740',
+                        'wh-color': '#06B6D4',        /* NEW: WH-Word color */
+                        'aux-color': '#9333EA',       /* Main Aux color (Modals/Will) */
+                        'subject-color': '#FBBF24',   
+                        'rest-color': '#34D399',      
+                        'negative-color': '#EF4444', /* (Kept for consistency in blocks) */
+                        'highlight-bg': '#1F2937',
+                        'modal-color': '#3B82F6',     /* Modals (Can, Should) */
+                        'future-color': '#10B981',    /* Will/Shall */
+                        'perfect-color': '#F59E0B',   /* Have/Had */
+                        'cont-color': '#EC4899',      /* Continuous */
+                        'tobe-color': '#20C997',      /* To Be (is, am, are) */
+                        'do-color': '#F97316',        /* Do/Does/Did */
+                    },
+                    keyframes: {
+                        pulse: {
+                            '0%, 100%': { opacity: 1, boxShadow: '0 0 0 0 rgba(147, 51, 234, 0.4)' },
+                            '50%': { opacity: 0.8, boxShadow: '0 0 0 4px rgba(147, 51, 234, 0)' },
+                        }
+                    },
+                    animation: {
+                        pulse: 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --dark-bg: #1A1A2E;
+            --card-bg: #272740;
+            --wh-color: #06B6D4;
+            --aux-color: #9333EA; 
+            --subject-color: #FBBF24; 
+            --rest-color: #34D399; 
+            --negative-color: #EF4444;
+            --tobe-color: #20C997;
+            --do-color: #F97316;
+        }
+        body {
+            background-color: var(--dark-bg);
+            color: #E2E8F0;
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* Custom block styling */
+        .lego-block {
+            padding: 0.75rem 1.25rem;
+            margin: 0.25rem;
+            border-radius: 0.5rem;
+            font-weight: 700;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+            transition: transform 0.1s, opacity 0.3s, box-shadow 0.3s;
+            user-select: none;
+            flex-shrink: 0;
+            border: 2px solid transparent; 
+        }
+        
+        .lego-block[draggable="true"] { cursor: pointer !important; opacity: 1; }
+        .lego-block[draggable="true"]:hover { transform: translateY(-2px); opacity: 0.9; }
+        .lego-block[draggable="false"] { cursor: not-allowed; opacity: 0.4; }
+
+        .wh-block { background-color: var(--wh-color); color: #1A1A2E; } /* NEW */
+        .aux-block { background-color: var(--aux-color); color: white; }
+        .subject-block { background-color: var(--subject-color); color: #1A1A2E; }
+        .rest-block { background-color: var(--rest-color); color: #1A1A2E; } 
+        
+        /* Slot styling */
+        .target-slot {
+            min-width: 80px;
+            min-height: 70px; 
+            margin: 0.25rem;
+            border: 2px dashed #475569;
+            background-color: #1F2937;
+            border-radius: 0.5rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s, border-color 0.2s;
+            position: relative;
+            padding-top: 20px;
+        }
+        .slot-label {
+            position: absolute;
+            top: 5px;
+            font-size: 0.75rem; 
+            font-weight: 700;
+            opacity: 0.7;
+            text-transform: uppercase;
+        }
+        /* Update slot label colors */
+        .target-slot[data-role="wh"] .slot-label { color: var(--wh-color); } /* NEW */
+        .target-slot[data-role="aux"] .slot-label { color: var(--aux-color); }
+        .target-slot[data-role="subj"] .slot-label { color: var(--subject-color); }
+        .target-slot[data-role="rest"] .slot-label { color: var(--rest-color); }
+        .target-slot[data-role="punct"] .slot-label { color: #6B7280; }
+        
+        /* Focus styles */
+        .target-slot.active {
+            border-color: var(--wh-color);
+            background-color: #1F2937;
+        }
+
+        .target-slot > .lego-block {
+            margin: 0;
+            box-shadow: none;
+            cursor: default;
+        }
+        
+        .scrambled-words {
+            min-height: 100px;
+            border: 3px solid #4B5563;
+            border-radius: 0.75rem;
+            padding: 0.5rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .feedback.success { background-color: #166534; color: white; }
+        .feedback.error { background-color: #991B1B; color: white; }
+
+        .pulse-active {
+            animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        .tab-button {
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            font-weight: 700;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+        .tab-button.active {
+            border-color: #E2E8F0;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        @media (max-width: 1024px) {
+            .main-content { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <!-- Header -->
+    <header class="text-center mb-10">
+        <h1 class="hero-title text-4xl md:text-5xl font-extrabold text-white mb-2">
+            CONSTRUTOR DE WH-QUESTIONS (Perguntas Abertas)
+        </h1>
+        <p class="text-lg text-gray-400">
+            Monte perguntas seguindo a regra da **Inversão** e do **WH-Word** no início.
+        </p>
+        <div class="mt-4 p-3 bg-wh-color/50 border-l-4 border-wh-color rounded-lg inline-block mx-auto max-w-lg">
+            <p class="text-sm md:text-base font-bold text-white">
+                🧠 **FÓRMULA DE OURO:** A pergunta começa com o WH-Word, seguido imediatamente pelo Auxiliar/Be/Do, e só depois vem o Sujeito.
+            </p>
+        </div>
+    </header>
+    
+    <div class="max-w-7xl mx-auto w-full grid gap-8 grid-cols-1 lg:grid-cols-3 main-content">
+
+        <!-- Left Column: Instructions and Selector -->
+        <div class="lg:col-span-1 space-y-8">
+            <div class="rule-card p-6 rounded-xl shadow-lg border-2 border-gray-600">
+                <p class="text-xl font-extrabold flex items-center mb-3 text-white"><span class="text-3xl font-black mr-2 text-gray-500">★</span> ESTRUTURA DA PERGUNTA</p>
+                <div class="rule-box mb-4 bg-gray-900">
+                    <p class="text-sm text-gray-400 mb-2">A ordem correta para WH-Questions:</p>
+                    <div class="flex flex-wrap items-center text-base font-bold justify-center md:justify-start">
+                        <div class="lego-block wh-block">1. WH-WORD</div>
+                        <span class="text-xl mx-1 font-black text-gray-500">→</span>
+                        <div class="lego-block aux-block">2. AUX/BE/DO</div>
+                        <span class="text-xl mx-1 font-black text-gray-500">→</span>
+                        <div class="lego-block subject-block">3. SUJEITO</div>
+                        <span class="text-xl mx-1 font-black text-gray-500">→</span>
+                        <div class="lego-block rest-block">4+. RESTO (?)</div>
+                    </div>
+                </div>
+            </div>
+
+            <h2 class="text-3xl font-extrabold text-white border-b pb-2 border-gray-600 mt-8">SELECIONE O TÓPICO:</h2>
+            <div id="topic-selector" class="flex flex-wrap gap-3">
+                <button data-topic="modals" class="tab-button bg-modal-color text-white">Modais (Can, Should...)</button>
+                <button data-topic="future" class="tab-button bg-future-color text-white">Futuro (Will, Shall)</button>
+                <button data-topic="perfect" class="tab-button bg-perfect-color text-white">Perfeito (Have, Had)</button>
+                <button data-topic="continuous" class="tab-button bg-cont-color text-white">Contínuo Composto</button>
+                <button data-topic="to_be" class="tab-button bg-tobe-color text-dark-bg">Verbo To Be (Am, Is, Are...)</button>
+                <button data-topic="do_aux" class="tab-button bg-do-color text-white">Auxiliar Do (Do, Does, Did)</button>
+            </div>
+            
+            <div class="rule-card p-6 rounded-xl shadow-lg mt-4" id="aux-selector-area">
+                <h3 class="font-bold text-xl text-white mb-3">Selecione o Auxiliar:</h3>
+                <div id="aux-selector" class="flex flex-wrap gap-3">
+                    <!-- Auxiliar buttons will be generated here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Interactive Practice (Main Area) -->
+        <div class="lg:col-span-2" id="practice-target-area">
+            <div class="bg-card-bg p-8 rounded-xl shadow-2xl min-h-[500px]">
+                <h2 class="text-3xl font-bold text-wh-color mb-4">Área de Montagem: WH-Questions</h2>
+                
+                <!-- CONCISE INSTRUCTIONS BLOCK -->
+                <div class="p-4 mb-6 rounded-lg bg-yellow-900/50 border-2 border-yellow-400">
+                    <h3 class="font-extrabold text-xl text-yellow-400 mb-2">Instruções Rápidas:</h3>
+                    <ol class="list-decimal list-inside space-y-1 text-white text-base">
+                        <li>**1º PASSO:** Escolha um **Tópico** e depois um **Auxiliar**.</li>
+                        <li>**2º PASSO:** A frase **Afirmativa** (abaixo) mostra o contexto da pergunta.</li>
+                        <li>**3º PASSO:** Monte a pergunta na ordem: **WH-WORD → AUXILIAR → SUJEITO → RESTO.**</li>
+                    </ol>
+                </div>
+
+                <p class="text-lg font-semibold mb-2 mt-6">Frase Afirmativa (Contexto):</p>
+                <div id="affirmative-sentence" class="p-4 rounded-lg text-xl font-semibold bg-gray-700 text-white mb-6">
+                    Clique em um **Tópico** e depois em um **Auxiliar** para começar o desafio!
+                </div>
+                
+                <p class="text-lg font-semibold mb-2 mt-6">
+                    Monte a Pergunta (Passo a Passo - Slot Ativo Pulsa!): 
+                    <span class="text-yellow-400 font-bold ml-2">(Clique ou Arraste o bloco pulsante!)</span>
+                </p>
+                <div id="sentence-input-area" class="sentence-input-area flex flex-wrap mb-6">
+                    <!-- Target slots will be generated here -->
+                </div>
+
+                <p class="text-lg font-semibold mb-2 mt-6">Arraste/Clique nos Blocos (Lego Misturado):</p>
+                <div id="scrambled-words" class="scrambled-words mb-6">
+                    <!-- Scrambled word blocks will be generated here -->
+                </div>
+
+                <div class="flex flex-wrap gap-4">
+                    <button id="check-button" class="px-6 py-3 bg-green-600 text-white font-bold rounded-lg shadow-md hover:bg-green-700 transition-colors disabled:opacity-50" disabled>
+                        Verificar Resposta Final
+                    </button>
+                    <button id="next-button" class="px-6 py-3 bg-aux-color text-white font-bold rounded-lg shadow-md hover:bg-purple-700 transition-colors disabled:opacity-50" disabled>
+                        Próxima Frase
+                    </button>
+                </div>
+
+                <div id="feedback" class="feedback hidden"></div>
+                <div id="solution" class="mt-4 p-4 bg-gray-700 rounded-lg hidden">
+                    <p class="font-bold text-sm text-gray-300 mb-2">Solução Correta:</p>
+                    <p id="solution-text" class="text-xl font-bold text-rest-color"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="mt-10 text-center text-sm text-gray-600">
+        Pratique a estrutura: WH-WORD + AUXILIAR/BE/DO + SUJEITO + RESTO + ?.
+    </footer>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        
+        // --- Firebase Initialization (Boilerplate) ---
+        const initializeFirebase = async (callback) => {
+            try {
+                const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+                const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+                if (firebaseConfig) {
+                    const app = initializeApp(firebaseConfig);
+                    const auth = getAuth(app);
+
+                    if (initialAuthToken) {
+                        await signInWithCustomToken(auth, initialAuthToken);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                }
+            } catch (error) {
+                console.error("Firebase init error (non-critical for this app):", error);
+            }
+            if (callback) callback();
+        };
+
+        // --- APPLICATION DATA (UPDATED FOR WH-QUESTIONS) ---
+        const sentenceData = {
+            // 1. MODAL VERBS
+            modals: [
+                { whWord: "Where", aux: "can", subj: "I", rest: "buy a ticket?", statement: "You can buy a ticket online." },
+                { whWord: "Why", aux: "should", subj: "He", rest: "apologize?", statement: "He should apologize to her." },
+                { whWord: "When", aux: "must", subj: "We", rest: "leave?", statement: "We must leave before noon." },
+                { whWord: "How", aux: "could", subj: "She", rest: "solve the problem?", statement: "She could solve the problem easily." },
+                { whWord: "What", aux: "might", subj: "They", rest: "be doing?", statement: "They might be studying." },
+            ],
+            // 2. FUTURE SIMPLE
+            future: [
+                { whWord: "When", aux: "will", subj: "She", rest: "start her job?", statement: "She will start her new job tomorrow." },
+                { whWord: "How", aux: "will", subj: "The train", rest: "arrive?", statement: "The train will arrive on time." },
+                { whWord: "Where", aux: "shall", subj: "I", rest: "wait?", statement: "I shall wait for you here." }, 
+            ],
+            // 3. PERFECT TENSES (Have, Has, Had)
+            perfect: [
+                { whWord: "What", aux: "have", subj: "They", rest: "finished?", statement: "They have finished their dinner." },
+                { whWord: "Who", aux: "has", subj: "She", rest: "met recently?", statement: "She has met the CEO recently." },
+                { whWord: "Why", aux: "had", subj: "The guests", rest: "left?", statement: "The guests had left because of the rain." },
+            ],
+            // 4. PROGRESSIVE TENSES (Is, Are, Was, Were, Has been, Have been) - Using Is/Are/Was/Were as Aux
+            continuous: [
+                { whWord: "What", aux: "is", subj: "He", rest: "eating?", statement: "He is eating a sandwich." },
+                { whWord: "Where", aux: "are", subj: "We", rest: "going?", statement: "We are going to the beach." },
+                { whWord: "Why", aux: "were", subj: "You", rest: "running?", statement: "You were running because you were late." },
+            ],
+            // 5. VERB TO BE (as main verb, but acts as Aux for questions)
+            to_be: [
+                { whWord: "What", aux: "am", subj: "I", rest: "doing here?", statement: "I am a student here." },
+                { whWord: "How", aux: "is", subj: "She", rest: "feeling?", statement: "She is happy today." },
+                { whWord: "Where", aux: "are", subj: "They", rest: "from?", statement: "They are from Brazil." },
+                { whWord: "Who", aux: "was", subj: "He", rest: "with?", statement: "He was with his sister yesterday." },
+                { whWord: "Why", aux: "were", subj: "You", rest: "late?", statement: "You were late for the party." },
+            ],
+            // 6. DO AUXILIARY (Simple Present/Past)
+            do_aux: [
+                { whWord: "Where", aux: "do", subj: "We", rest: "speak French?", statement: "We speak French at home." },
+                { whWord: "How", aux: "do", subj: "They", rest: "drive?", statement: "They drive quickly." },
+                { whWord: "What", aux: "does", subj: "She", rest: "like?", statement: "She likes coffee." }, 
+                { whWord: "When", aux: "did", subj: "They", rest: "finish the work?", statement: "They finished the work last night." },
+                { whWord: "Why", aux: "did", subj: "I", rest: "see the film?", statement: "I saw the film to learn about history." },
+            ],
+        };
+        
+        const auxiliaryMap = {
+            modals: [
+                { form: 'can', color: 'bg-modal-color' },
+                { form: 'should', color: 'bg-modal-color' },
+                { form: 'must', color: 'bg-modal-color' },
+                { form: 'could', color: 'bg-modal-color' }, 
+                { form: 'might', color: 'bg-modal-color' } 
+            ],
+            future: [
+                { form: 'will', color: 'bg-future-color' },
+                { form: 'shall', color: 'bg-future-color' }
+            ],
+            perfect: [
+                { form: 'have', color: 'bg-perfect-color' },
+                { form: 'has', color: 'bg-perfect-color' },
+                { form: 'had', color: 'bg-perfect-color' }
+            ],
+            continuous: [
+                { form: 'is', color: 'bg-cont-color' },
+                { form: 'are', color: 'bg-cont-color' },
+                { form: 'was', color: 'bg-cont-color' },
+                { form: 'were', color: 'bg-cont-color' }
+            ],
+            to_be: [ 
+                { form: 'am', color: 'bg-tobe-color' },
+                { form: 'is', color: 'bg-tobe-color' },
+                { form: 'are', color: 'bg-tobe-color' },
+                { form: 'was', color: 'bg-tobe-color' },
+                { form: 'were', color: 'bg-tobe-color' }
+            ],
+            do_aux: [ 
+                { form: 'do', color: 'bg-do-color' },
+                { form: 'does', color: 'bg-do-color' },
+                { form: 'did', color: 'bg-do-color' }
+            ]
+        };
+
+        let currentTopic = null;
+        let currentAuxForm = null;
+        let currentQuestionIndex = -1;
+        let currentWords = []; 
+        let nextSlotIndex = 0; 
+
+        // DOM Elements
+        const auxSelectorDiv = document.getElementById('aux-selector');
+        const affSentence = document.getElementById('affirmative-sentence');
+        const sentenceInputArea = document.getElementById('sentence-input-area');
+        const scrambledWordsDiv = document.getElementById('scrambled-words');
+        const checkButton = document.getElementById('check-button');
+        const nextButton = document.getElementById('next-button');
+        const feedbackDiv = document.getElementById('feedback');
+        const solutionDiv = document.getElementById('solution');
+        const solutionText = document.getElementById('solution-text');
+        const practiceTargetArea = document.getElementById('practice-target-area');
+        const topicButtons = document.querySelectorAll('#topic-selector .tab-button');
+        
+        // --- Core Action: Moving a block from source to target ---
+        function moveBlockToSlot(draggedBlock) {
+             const slotIndex = nextSlotIndex;
+             const targetSlot = sentenceInputArea.querySelector(`.target-slot[data-slot-index="${slotIndex}"]`);
+
+             if (parseInt(draggedBlock.dataset.correctIndex) !== nextSlotIndex) {
+                 return;
+             }
+
+             if (!targetSlot || targetSlot.querySelector('.lego-block')) return;
+
+             // 1. Clean up visual cues
+             targetSlot.classList.remove('active', 'pulse-active');
+             feedbackDiv.classList.add('hidden'); 
+             
+             // 2. Move block
+             draggedBlock.setAttribute('draggable', 'false'); 
+             draggedBlock.classList.remove('pulse-active'); 
+             targetSlot.appendChild(draggedBlock);
+
+             // 3. Advance state
+             nextSlotIndex++;
+             updateActiveSlot();
+             
+             // 4. Final check
+             if (nextSlotIndex >= currentWords.length) {
+                 checkButton.disabled = false;
+                 scrambledWordsDiv.innerHTML = '<p class="text-lg text-gray-400">Todos os blocos estão nos seus lugares! Verifique sua resposta final.</p>';
+             }
+        }
+
+        // --- Drag and Drop Handlers (Kept the same) ---
+        
+        function handleDragStart(e) {
+            const draggedBlock = e.target;
+            if (draggedBlock.getAttribute('draggable') === 'true') {
+                e.dataTransfer.setData('text/plain', draggedBlock.dataset.correctIndex); 
+                e.dataTransfer.effectAllowed = 'move';
+                draggedBlock.classList.add('ring-4', 'ring-cyan-500', 'opacity-50'); // Use cyan ring for visibility
+            } else { e.preventDefault(); }
+        }
+
+        function handleDragEnd(e) {
+            e.target.classList.remove('ring-4', 'ring-cyan-500', 'opacity-50');
+            if (e.target.parentNode === scrambledWordsDiv) {
+                const currentActiveSlot = sentenceInputArea.querySelector(`.target-slot[data-slot-index="${nextSlotIndex}"]`);
+                if (currentActiveSlot) currentActiveSlot.classList.add('pulse-active');
+            }
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault(); 
+            const slot = e.currentTarget;
+            const slotIndex = parseInt(slot.dataset.slotIndex);
+            
+            if (slotIndex === nextSlotIndex && !slot.querySelector('.lego-block')) {
+                e.dataTransfer.dropEffect = 'move';
+                slot.classList.add('active', 'border-cyan-300'); 
+            } else {
+                e.dataTransfer.dropEffect = 'none';
+                slot.classList.remove('active', 'border-cyan-300');
+            }
+        }
+
+        function handleDragLeave(e) {
+            e.currentTarget.classList.remove('active', 'border-cyan-300');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            const slot = e.currentTarget;
+            const slotIndex = parseInt(slot.dataset.slotIndex);
+
+            if (slotIndex !== nextSlotIndex || slot.querySelector('.lego-block')) {
+                 slot.classList.add('pulse-active'); return;
+            } 
+
+            const draggedIndex = e.dataTransfer.getData('text/plain');
+            const draggedBlock = scrambledWordsDiv.querySelector(`.lego-block[data-correct-index='${draggedIndex}']`);
+            
+            if (draggedBlock) moveBlockToSlot(draggedBlock);
+        }
+
+        function handleBlockClick(e) {
+            const clickedBlock = e.currentTarget;
+            const blockIndex = parseInt(clickedBlock.dataset.correctIndex);
+            
+            if (blockIndex === nextSlotIndex) moveBlockToSlot(clickedBlock);
+        }
+
+        function updateActiveSlot() {
+            sentenceInputArea.querySelectorAll('.target-slot').forEach(slot => {
+                slot.classList.remove('active', 'pulse-active');
+                slot.addEventListener('drop', handleDrop);
+                slot.addEventListener('dragover', handleDragOver);
+                slot.addEventListener('dragleave', handleDragLeave);
+            });
+
+            document.querySelectorAll('#scrambled-words .lego-block').forEach(block => {
+                block.setAttribute('draggable', 'false'); 
+                block.classList.remove('pulse-active'); 
+            });
+
+
+            if (nextSlotIndex < currentWords.length) {
+                const nextSlot = sentenceInputArea.querySelector(`.target-slot[data-slot-index="${nextSlotIndex}"]`);
+                if (nextSlot) {
+                    nextSlot.classList.add('active', 'pulse-active');
+                    const requiredBlock = scrambledWordsDiv.querySelector(`.lego-block[data-correct-index="${nextSlotIndex}"]`);
+                    
+                    if (requiredBlock) {
+                        requiredBlock.setAttribute('draggable', 'true'); 
+                        requiredBlock.classList.add('pulse-active');
+                    }
+                }
+            }
+        }
+        
+        // --- Sentence Tokenization (UPDATED FOR WH-QUESTIONS) ---
+        
+        function tokenizeSentence(item) {
+            let tokens = [];
+            
+            // 1. WH-Word (Capitalized)
+            tokens.push(item.whWord); 
+            
+            // 2. Auxiliary (Lowercased)
+            tokens.push(item.aux); 
+
+            // 3. Subject (Capitalized/Name/Pronoun)
+            tokens.push(item.subj); 
+            
+            // 4. REST
+            // Remove punctuation at the end and trim
+            const restClean = item.rest.replace(/[\.\?]$/, '').trim(); 
+            
+            if (restClean) {
+                const restWords = restClean.split(/\s+/);
+                tokens.push(...restWords); 
+            }
+
+            // 5. PUNCTUATION (A question mark)
+            tokens.push("?"); 
+            return tokens;
+        }
+
+
+        function generatePractice(topic, auxForm) {
+            const questions = sentenceData[topic].filter(q => q.aux.toLowerCase() === auxForm.toLowerCase());
+            
+            if (!questions || questions.length === 0) return;
+
+            // Cycle through questions for the selected Aux form
+            currentQuestionIndex = (currentQuestionIndex + 1) % questions.length;
+            const item = questions[currentQuestionIndex];
+            
+            currentWords = tokenizeSentence(item);
+            nextSlotIndex = 0; 
+
+            // Find the color associated with the selected auxiliary button
+            const auxConfig = auxiliaryMap[topic].find(a => a.form.toLowerCase() === auxForm.toLowerCase());
+            const auxColorClass = auxConfig ? auxConfig.color : 'bg-aux-color';
+
+            // 1. Display Affirmative Sentence
+            affSentence.innerHTML = `
+                <div class="affirmative-blocks flex flex-wrap gap-2 text-xl font-bold">
+                    <div class="p-2 rounded-md bg-gray-800 text-white">${item.statement}</div>
+                </div>
+            `;
+            affSentence.classList.add('bg-gray-900'); 
+            affSentence.classList.remove('bg-gray-700');
+            
+            // 2. Clear areas
+            sentenceInputArea.innerHTML = '';
+            scrambledWordsDiv.innerHTML = '';
+            feedbackDiv.classList.add('hidden');
+            solutionDiv.classList.add('hidden');
+            checkButton.disabled = true;
+            nextButton.disabled = true;
+
+            // 3. Create target slots with labels (Dynamic number of slots)
+            currentWords.forEach((word, index) => {
+                const slot = document.createElement('div');
+                let role, label;
+
+                if (index === 0) { 
+                    role = 'wh'; label = '1. WH-WORD'; 
+                } else if (index === 1) { 
+                    role = 'aux'; label = '2. AUX/BE/DO'; 
+                } else if (index === 2) { 
+                    role = 'subj'; label = '3. SUJEITO';
+                } else if (index === currentWords.length - 1) { 
+                    role = 'punct'; label = 'INTERROGAÇÃO (?)'; 
+                } else {
+                    role = 'rest'; label = '4+. RESTO'; 
+                }
+
+
+                slot.className = 'target-slot text-sm flex-grow'; 
+                slot.dataset.slotIndex = index;
+                slot.dataset.role = role;
+                
+                const labelElement = document.createElement('span');
+                labelElement.className = 'slot-label';
+                labelElement.textContent = label;
+                
+                slot.appendChild(labelElement);
+                sentenceInputArea.appendChild(slot);
+            });
+
+            // 4. Create scrambled word blocks 
+            const blocksToShuffle = currentWords.map((word, index) => ({ word, correctIndex: index }));
+            blocksToShuffle.sort(() => Math.random() - 0.5);
+
+            blocksToShuffle.forEach((item) => {
+                const block = document.createElement('div');
+                let className;
+                
+                if (item.correctIndex === 0) {
+                    className = 'wh-block'; // WH-WORD
+                } else if (item.correctIndex === 1) {
+                    // AUX/BE/DO
+                    className = auxColorClass + (topic === 'to_be' ? ' text-dark-bg' : ' text-white'); 
+                } else if (item.correctIndex === 2) {
+                    className = 'subject-block'; // SUBJECT
+                } else if (item.correctIndex === currentWords.length - 1) {
+                    className = 'bg-gray-700 text-white'; // Punctuation
+                } else { 
+                    className = 'rest-block'; // RESTO (every other word)
+                }
+
+
+                block.className = `lego-block ${className}`;
+                // Capitalize the first word (WH-Word)
+                block.textContent = item.correctIndex === 0 ? item.word.charAt(0).toUpperCase() + item.word.slice(1) : item.word;
+                block.dataset.correctIndex = item.correctIndex; 
+                block.setAttribute('draggable', 'false'); 
+                
+                block.addEventListener('dragstart', handleDragStart);
+                block.addEventListener('dragend', handleDragEnd);
+                block.addEventListener('click', handleBlockClick); 
+                
+                scrambledWordsDiv.appendChild(block);
+            });
+            
+            updateActiveSlot();
+
+            practiceTargetArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // --- Verification and Feedback ---
+
+        function checkAnswer() {
+            let userAnswerWords = [];
+            sentenceInputArea.querySelectorAll('.target-slot').forEach(slot => {
+                const block = slot.querySelector('.lego-block');
+                if (block) {
+                    userAnswerWords.push(block.textContent.trim());
+                }
+            });
+
+            // Correctly join the array back into a sentence string (handling the space before '?')
+            const userAnswer = userAnswerWords.join(' ').replace(/\s+\?$/, '?').trim();
+            const correctSentence = currentWords.join(' ').replace(/\s+\?$/, '?').trim();
+            
+            if (userAnswer === correctSentence) {
+                feedbackDiv.textContent = `🎉 EXCELENTE! Você acertou a regra da **WH-Question** e a inversão!`;
+                feedbackDiv.className = 'feedback success';
+                nextButton.disabled = false;
+                checkButton.disabled = true;
+            } else {
+                feedbackDiv.textContent = `❌ OPS! Lembre-se: O Auxiliar/BE/DO (${currentAuxForm || 'Aux'}) deve vir **antes** do Sujeito. Revise a ordem!`;
+                feedbackDiv.className = 'feedback error';
+                nextButton.disabled = true;
+                
+                solutionDiv.classList.remove('hidden');
+                solutionText.textContent = correctSentence;
+            }
+            feedbackDiv.classList.remove('hidden');
+        }
+
+        // --- UI Control Functions ---
+
+        function updateAuxSelector(topic) {
+            auxSelectorDiv.innerHTML = '';
+            if (auxiliaryMap[topic]) {
+                auxiliaryMap[topic].forEach(aux => {
+                    const button = document.createElement('button');
+                    // Capitalize first letter for button display
+                    const displayForm = aux.form.charAt(0).toUpperCase() + aux.form.slice(1);
+                    button.textContent = displayForm;
+                    button.dataset.aux = aux.form;
+                    button.dataset.topic = topic;
+                    
+                    const isLightColor = topic === 'to_be' || topic === 'continuous'; 
+                    const baseClass = isLightColor ? 'text-dark-bg' : 'text-white';
+
+                    button.className = `p-3 rounded-lg font-bold text-sm bg-gray-700 hover:${aux.color} transition-colors ${baseClass}`;
+                    button.addEventListener('click', handleAuxClick);
+                    auxSelectorDiv.appendChild(button);
+                });
+            }
+        }
+        
+        function handleTopicClick(e) {
+            topicButtons.forEach(btn => btn.classList.remove('active'));
+            e.currentTarget.classList.add('active');
+            
+            currentTopic = e.currentTarget.dataset.topic;
+            currentAuxForm = null; 
+            currentQuestionIndex = -1;
+
+            // Clear display areas
+            affSentence.textContent = 'Selecione um Auxiliar abaixo para gerar uma frase.';
+            sentenceInputArea.innerHTML = '';
+            scrambledWordsDiv.innerHTML = '';
+            feedbackDiv.classList.add('hidden');
+            solutionDiv.classList.add('hidden');
+            checkButton.disabled = true;
+            nextButton.disabled = true;
+
+            updateAuxSelector(currentTopic);
+        }
+
+        function handleAuxClick(e) {
+            const auxForm = e.currentTarget.dataset.aux; 
+            
+            // Remove all custom colors before adding the new one
+            document.querySelectorAll('#aux-selector button').forEach(btn => {
+                btn.classList.remove(
+                    'bg-modal-color', 'bg-future-color', 'bg-perfect-color', 'bg-cont-color', 
+                    'bg-tobe-color', 'bg-do-color'
+                );
+                btn.classList.add('bg-gray-700');
+            });
+            
+            const auxConfig = auxiliaryMap[currentTopic].find(a => a.form.toLowerCase() === auxForm.toLowerCase());
+            if (auxConfig) {
+                e.currentTarget.classList.remove('bg-gray-700');
+                e.currentTarget.classList.add(auxConfig.color);
+            }
+
+            if (auxForm) {
+                if (currentAuxForm !== auxForm) {
+                    currentQuestionIndex = -1;
+                    currentAuxForm = auxForm;
+                }
+                
+                generatePractice(currentTopic, auxForm);
+            }
+        }
+        
+        // --- Initialization Function ---
+        const initApp = () => {
+            topicButtons.forEach(button => button.addEventListener('click', handleTopicClick));
+            checkButton.addEventListener('click', checkAnswer);
+            
+            nextButton.addEventListener('click', () => {
+                if (currentTopic && currentAuxForm) {
+                    generatePractice(currentTopic, currentAuxForm);
+                }
+            });
+
+            // Initial state: Select Do Auxiliary topic to focus on Do/Does/Did inversion
+            const initialTopicButton = document.querySelector('button[data-topic="do_aux"]');
+            if (initialTopicButton) {
+                handleTopicClick({ currentTarget: initialTopicButton });
+                const firstAuxButton = auxSelectorDiv.querySelector('button[data-aux="do"]');
+                if (firstAuxButton) {
+                    handleAuxClick({ currentTarget: firstAuxButton });
+                }
+            }
+        };
+
+        window.onload = () => initializeFirebase(initApp);
+
+    </script>
+</body>
+</html>
